@@ -1,0 +1,29 @@
+name: "Garuda Firmware OTA update & release"
+
+on: 
+    push: 
+       branches: 
+         - main
+         - develop
+
+permissions: 
+    contents: write
+    issues: write
+    pull-requests: write
+
+jobs:
+    release:
+        runs-on: ubuntu-slim
+        container: 
+            image: espressif/idf:v5.3.1
+        
+        steps:
+            - name: Checkout Repository
+              uses: actions/checkout@v4
+              with:
+                fetch-depth: 0
+                persist-credentials: false
+            - name: Install node.js & mosquitto
+              run: |
+                apt-get update & apt-get install -y curl mosquitto-clients
+

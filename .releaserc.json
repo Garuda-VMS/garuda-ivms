@@ -1,0 +1,23 @@
+{
+    "branches": ["main", {"name": "develop", "prerelease": true}],
+    "plugins": [
+        "@semantic-release/commit-analyser",
+        "@semantic-release/release-notes-generator",
+        [
+            "@semantic-release/exec",
+            {
+                "prepareCmd": "echo v${nextRelease.version} > version.txt && idf.py set-target esp32s3 && idf.py build",
+                "publishCmd": "mosquitto_pub -h $MQTT_HOST -t 'esp32/ota' -r -m 'v${nextRelease.version}'"
+            }
+        ],
+        [
+            "@semantic-release/github",
+            {
+                "assets":
+                    [
+                        { "path": "build/$YOUR_APP.bin" , "label": "Garuda IVMS ESP Firmware (v${nextRelease.version})"}
+                    ]
+            }
+        ]
+    ]
+}
