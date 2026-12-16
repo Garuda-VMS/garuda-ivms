@@ -1,29 +1,61 @@
 name: "Garuda Firmware OTA update & release"
 
-on: 
-    push: 
-       branches: 
-         - main
-         - develop
+on:
+  push:
+    branches:
+      - main
+      - develop
 
-permissions: 
-    contents: write
-    issues: write
-    pull-requests: write
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
 
 jobs:
-    release:
-        runs-on: ubuntu-slim
-        container: 
-            image: espressif/idf:v5.3.1
-        
-        steps:
-            - name: Checkout Repository
-              uses: actions/checkout@v4
-              with:
-                fetch-depth: 0
-                persist-credentials: false
-            - name: Install node.js & mosquitto
-              run: |
-                apt-get update & apt-get install -y curl mosquitto-clients
+  release:
+    runs-on: ubuntu-slim
+    container:
+      image: espressif/idf:v5.3.1
 
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Cache ESP-IDF Build & Components
+        uses: actions/cache@4
+        with:
+          path: |
+            build 
+            managed_components
+            ~/.ccache
+            ~/.cache/Espressif
+          key: esp32s3-idf531-${{ hashFiles('**/CMakeLists.txt', '**/idf_component.yml', 'sdkconfig.defaults', 'partitions.csv') }}
+          restore-keys: |
+            esp32s3-idf531-
+      - name: Cache node package
+        uses: actions/cache@4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-{{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-${{ runner.os }}- 
+      - name: Install Node.js and Mosquitto
+        run: |
+          apt-get update && apt-get install -y --no-install-recommends curl mosquitto-clients
+          curl -fsSL https://nodesource.com | bash -
+          apt-get install -y --no-install-recommends nodejs
+      - name: Install plugins
+        run: npm ci
+      - name: Connect to tailscale
+        uses: tailscale/github-action@4 
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ secrets.TS_AUDIENCE }}
+          tags: tags:ci
+      - name: Run Semantic release, Build and Trigger OTA
+        env: 
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MQTT_HOST: ${{ secrets.MQTT_TAILSCALE_IP}}
+        run: npx semantic-release
